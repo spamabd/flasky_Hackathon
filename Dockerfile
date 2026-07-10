@@ -1,21 +1,17 @@
-FROM python:3.6-alpine
+# Stage 1: Build phase
+FROM python:3.9-slim AS builder
+WORKDIR /app
 
-ENV FLASK_APP flasky.py
-ENV FLASK_CONFIG production
+# Requirements ka poora folder copy karein taake heroku.txt mil sake
+COPY requirements/ requirements/
+RUN pip install --user -r requirements/prod.txt
 
-RUN adduser -D flasky
-USER flasky
-
-WORKDIR /home/flasky
-
-COPY requirements requirements
-RUN python -m venv venv
-RUN venv/bin/pip install -r requirements/docker.txt
-
-COPY app app
-COPY migrations migrations
-COPY flasky.py config.py boot.sh ./
-
-# run-time configuration
+# Stage 2: Final Production phase
+FROM python:3.9-slim
+WORKDIR /app
+COPY --from=builder /root/.local /root/.local
+COPY . .
+ENV PATH=/root/.local/bin:$PATH
 EXPOSE 5000
-ENTRYPOINT ["./boot.sh"]
+CMD ["flask", "run", "--host=0.0.0.0"]
+
